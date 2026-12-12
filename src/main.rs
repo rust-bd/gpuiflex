@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, Application, Bounds, Context, FontWeight, Image, ImageFormat, KeyBinding, MouseButton,
-    ObjectFit, SharedString, TitlebarOptions, Window, WindowBounds, WindowControlArea,
-    WindowOptions, actions, div, img, point, prelude::*, px, rgb, size,
+    AnyElement, App, Application, Bounds, Context, CursorStyle, Decorations, FontWeight, Image,
+    ImageFormat, KeyBinding, MouseButton, ObjectFit, Pixels, ResizeEdge, SharedString, Tiling,
+    TitlebarOptions, Window, WindowBounds, WindowControlArea, WindowDecorations, WindowOptions,
+    actions, div, img, point, prelude::*, px, rgb, size,
 };
 
 actions!(gpuiflex, [Quit]);
@@ -253,6 +254,117 @@ impl FlexboxGallery {
             )
     }
 
+    fn render_resize_handles(tiling: Tiling) -> Vec<AnyElement> {
+        const EDGE: Pixels = px(6.0);
+        const CORNER: Pixels = px(10.0);
+
+        let handle = |id: &'static str, edge: ResizeEdge, cursor: CursorStyle| {
+            div()
+                .id(id)
+                .absolute()
+                .cursor(cursor)
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    cx.stop_propagation();
+                    window.start_window_resize(edge);
+                })
+        };
+
+        let mut handles = Vec::new();
+        if !tiling.top {
+            handles.push(
+                handle("resize-top", ResizeEdge::Top, CursorStyle::ResizeUpDown)
+                    .top_0()
+                    .left(CORNER)
+                    .right(CORNER)
+                    .h(EDGE)
+                    .into_any_element(),
+            );
+        }
+        if !tiling.bottom {
+            handles.push(
+                handle("resize-bottom", ResizeEdge::Bottom, CursorStyle::ResizeUpDown)
+                    .bottom_0()
+                    .left(CORNER)
+                    .right(CORNER)
+                    .h(EDGE)
+                    .into_any_element(),
+            );
+        }
+        if !tiling.left {
+            handles.push(
+                handle("resize-left", ResizeEdge::Left, CursorStyle::ResizeLeftRight)
+                    .left_0()
+                    .top(CORNER)
+                    .bottom(CORNER)
+                    .w(EDGE)
+                    .into_any_element(),
+            );
+        }
+        if !tiling.right {
+            handles.push(
+                handle("resize-right", ResizeEdge::Right, CursorStyle::ResizeLeftRight)
+                    .right_0()
+                    .top(CORNER)
+                    .bottom(CORNER)
+                    .w(EDGE)
+                    .into_any_element(),
+            );
+        }
+        if !(tiling.top || tiling.left) {
+            handles.push(
+                handle(
+                    "resize-top-left",
+                    ResizeEdge::TopLeft,
+                    CursorStyle::ResizeUpLeftDownRight,
+                )
+                .top_0()
+                .left_0()
+                .size(CORNER)
+                .into_any_element(),
+            );
+        }
+        if !(tiling.top || tiling.right) {
+            handles.push(
+                handle(
+                    "resize-top-right",
+                    ResizeEdge::TopRight,
+                    CursorStyle::ResizeUpRightDownLeft,
+                )
+                .top_0()
+                .right_0()
+                .size(CORNER)
+                .into_any_element(),
+            );
+        }
+        if !(tiling.bottom || tiling.left) {
+            handles.push(
+                handle(
+                    "resize-bottom-left",
+                    ResizeEdge::BottomLeft,
+                    CursorStyle::ResizeUpRightDownLeft,
+                )
+                .bottom_0()
+                .left_0()
+                .size(CORNER)
+                .into_any_element(),
+            );
+        }
+        if !(tiling.bottom || tiling.right) {
+            handles.push(
+                handle(
+                    "resize-bottom-right",
+                    ResizeEdge::BottomRight,
+                    CursorStyle::ResizeUpLeftDownRight,
+                )
+                .bottom_0()
+                .right_0()
+                .size(CORNER)
+                .into_any_element(),
+            );
+        }
+        handles
+    }
+
     fn render_card(spec: &CardSpec) -> impl IntoElement {
         div()
             .id(SharedString::from(format!("card-{}", spec.label)))
@@ -276,7 +388,14 @@ impl FlexboxGallery {
 
 impl Render for FlexboxGallery {
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let is_maximized = window.is_maximized();
+        let client_tiling = match window.window_decorations() {
+            Decorations::Client { tiling } if !is_maximized => Some(tiling),
+            _ => None,
+        };
+
         div()
+            .relative()
             .flex()
             .flex_col()
             .size_full()
@@ -284,7 +403,7 @@ impl Render for FlexboxGallery {
             .border_1()
             .border_color(rgb(0x323544))
             .overflow_hidden()
-            .child(self.render_titlebar(window.is_maximized()))
+            .child(self.render_titlebar(is_maximized))
             .child(
                 div()
                     .id("cards-scroll")
@@ -306,6 +425,9 @@ impl Render for FlexboxGallery {
                             .children(CARDS.iter().map(Self::render_card)),
                     ),
             )
+            .when_some(client_tiling, |this, tiling| {
+                this.children(Self::render_resize_handles(tiling))
+            })
     }
 }
 
@@ -326,6 +448,7 @@ fn main() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 window_min_size: Some(size(px(240.0), px(280.0))),
+                window_decorations: Some(WindowDecorations::Client),
                 titlebar: Some(TitlebarOptions {
                     title: Some("flexbox".into()),
                     appears_transparent: true,

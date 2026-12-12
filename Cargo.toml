@@ -10,3 +10,6 @@ gpui = "0.2.2"
 embed-resource = "3.0"
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 
+[patch.crates-io]
+xattr = { path = "patches/xattr" }
+

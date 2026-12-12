@@ -11,11 +11,23 @@ A lightweight desktop flexbox gallery application built with [GPUI](https://crat
 
 ## Prerequisites
 
-- **Rust toolchain** supporting **Rust 2024 edition** (`rustc` 1.85+ and `cargo`).
+- **Rust toolchain** supporting **Rust 2024 edition** (`rustc` 1.85+ and `cargo`). On Ubuntu 22.04, install via [`rustup`](https://rustup.rs/) rather than `apt` (Ubuntu 22.04's packaged `rustc` is too old for Rust 2024).
 - **Platform build tools**:
   - **Windows**: Microsoft C++ Build Tools (MSVC) and Windows SDK (for linking GPUI and compiling embedded `.rc` resources via `embed-resource`).
   - **macOS**: Xcode Command Line Tools.
-  - **Linux**: C compiler and standard GPUI windowing/graphics libraries (Wayland/X11, Vulkan, fontconfig, etc.).
+  - **Linux (Ubuntu 22.04)**:
+    ```sh
+    sudo apt update
+    sudo apt install -y \
+      build-essential \
+      pkg-config \
+      libxkbcommon-dev \
+      libxkbcommon-x11-dev \
+      libfontconfig1 \
+      libvulkan1 \
+      mesa-vulkan-drivers
+    ```
+    (`build-essential` provides `g++`, which `freetype-sys` uses to compile vendored FreeType2 because Ubuntu 22.04's `libfreetype-dev` is older than `24.3.18`; `libvulkan1` + a Vulkan driver such as `mesa-vulkan-drivers` and `libfontconfig1` are needed at runtime along with an X11 or Wayland session.)
 
 ## Building and Running
 
@@ -46,7 +58,8 @@ During compilation, [`build.rs`](build.rs) automatically:
 
 ## Project Structure
 
-- [`Cargo.toml`](Cargo.toml) — Package manifest (`edition = "2024"`) and dependencies (`gpui`, `embed-resource`, `image`).
+- [`Cargo.toml`](Cargo.toml) — Package manifest (`edition = "2024"`), dependencies (`gpui`, `embed-resource`, `image`), and `[patch.crates-io]` override for `xattr`.
+- [`patches/xattr`](patches/xattr) — Patched `xattr` `0.2.3` crate using `libc::ENODATA` on Linux/Android so `gpui` `0.2.2` compiles against `libc` `>= 0.2.190`.
 - [`build.rs`](build.rs) — Asset preprocessing and Windows resource embedding.
 - [`src/main.rs`](src/main.rs) — Application entry point, custom titlebar, and flexbox card layout.
 - [`res/snapdragon.png`](res/snapdragon.png) — Source image used for the titlebar logo and Windows executable icon.

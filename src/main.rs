@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, Application, Bounds, Context, FontWeight, Image, ImageFormat, KeyBinding, ObjectFit,
-    SharedString, TitlebarOptions, Window, WindowBounds, WindowControlArea, WindowOptions, actions,
-    div, img, point, prelude::*, px, rgb, size,
+    App, Application, Bounds, Context, FontWeight, Image, ImageFormat, KeyBinding, MouseButton,
+    ObjectFit, SharedString, TitlebarOptions, Window, WindowBounds, WindowControlArea,
+    WindowOptions, actions, div, img, point, prelude::*, px, rgb, size,
 };
 
 actions!(gpuiflex, [Quit]);
@@ -150,6 +150,7 @@ impl FlexboxGallery {
             .child("×");
 
         div()
+            .id("titlebar")
             .flex()
             .flex_row()
             .items_center()
@@ -157,6 +158,20 @@ impl FlexboxGallery {
             .w_full()
             .h(px(34.0))
             .flex_shrink_0()
+            .when(cfg!(not(target_os = "windows")), |this| {
+                // GPUI only hit-tests WindowControlArea::Drag on Windows; Linux compositors/WMs
+                // require explicit start_window_move() on mouse press.
+                this.on_mouse_down(MouseButton::Left, |event, window, _| {
+                    if event.click_count == 2 {
+                        window.zoom_window();
+                    } else {
+                        window.start_window_move();
+                    }
+                })
+                .on_mouse_down(MouseButton::Right, |event, window, _| {
+                    window.show_window_menu(event.position);
+                })
+            })
             .child(
                 div()
                     .id("titlebar-drag-left")
@@ -202,6 +217,14 @@ impl FlexboxGallery {
                             .flex_row()
                             .items_center()
                             .gap(px(3.0))
+                            .when(cfg!(not(target_os = "windows")), |this| {
+                                this.on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
+                                .on_mouse_down(MouseButton::Right, |_, _, cx| {
+                                    cx.stop_propagation();
+                                })
+                            })
                             .child(Self::render_apple_button(
                                 "window-minimize",
                                 WindowControlArea::Min,
